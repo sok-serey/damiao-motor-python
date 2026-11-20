@@ -4,13 +4,11 @@ Safely reads position, velocity, torque, temperature, and status without moving 
 """
 
 import time
-import math
 import sys
 import os
 
-# Add root directory to path to import test_dm_motor module
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from test_dm_motor import DamiaoController, DamiaoMotor, format_status
+from dm_motor import DamiaoController, DamiaoMotor
 
 def main():
     motor_id = 0x08
@@ -21,13 +19,11 @@ def main():
     try:
         while True:
             if controller.query_status(motor):
-                deg = math.degrees(motor.pos)
-                status = format_status(motor.error_code)
                 print(
-                    f"\rAngle: {deg:+7.1f}° ({motor.pos:+6.3f} rad) | "
-                    f"Speed: {motor.vel:+5.2f} rad/s | "
+                    f"\rAngle: {motor.pos_deg:+7.1f}° ({motor.pos:+6.3f} rad) | "
+                    f"Speed: {motor.vel:+5.2f} rad/s ({motor.vel_rpm:+6.1f} rpm) | "
                     f"Torque: {motor.tau:+5.2f} Nm | "
-                    f"MOS: {motor.t_mos}°C | Rotor: {motor.t_rotor}°C | [{status}]",
+                    f"MOS: {motor.t_mos}°C | Rotor: {motor.t_rotor}°C | [{motor.status_str}]",
                     end="",
                     flush=True
                 )

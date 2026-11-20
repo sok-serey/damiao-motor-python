@@ -9,7 +9,7 @@ import sys
 import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from test_dm_motor import DamiaoController, DamiaoMotor
+from dm_motor import DamiaoController, DamiaoMotor, ModeOffset, ControlModeCode
 
 def main():
     motor_id = 0x08
@@ -24,29 +24,27 @@ def main():
 
     try:
         # Switch to VEL mode (RID 10 = 3) and enable on 0x200 + ID
-        controller.switch_control_mode(motor, mode_code=3)
+        controller.switch_control_mode(motor, mode_code=ControlModeCode.VEL)
         time.sleep(0.05)
-        controller.enable(motor, mode_offset=0x200)
+        controller.enable(motor, mode_offset=ModeOffset.VEL)
         time.sleep(0.1)
 
         t_start = time.time()
         while time.time() - t_start < duration_sec:
             controller.control_vel(motor, target_vel_rad_s)
-            deg = math.degrees(motor.pos)
             print(
-                f"\r[Spinning] Speed: {motor.vel:+5.2f} rad/s | Pos: {deg:+6.1f}° | Tau: {motor.tau:+4.2f} Nm",
+                f"\r[Spinning] Speed: {motor.vel:+5.2f} rad/s | Pos: {motor.pos_deg:+6.1f}° | Tau: {motor.tau:+4.2f} Nm",
                 end="",
                 flush=True
             )
             time.sleep(0.02)
 
-        # Smooth stop
         print("\nStopping...")
         controller.control_vel(motor, 0.0)
         time.sleep(0.3)
 
     finally:
-        controller.disable(motor, mode_offset=0x200)
+        controller.disable(motor, mode_offset=ModeOffset.VEL)
         controller.close()
         print("[Done] Motor safely disabled.")
 

@@ -1,6 +1,6 @@
 # DaMiao (DM) Motor Control via candleLight USB-to-CAN
 
-A clean, production-grade Python driver and interactive testing tool for **DaMiao (DM4310, DM4340, DM6006, etc.) brushless motors** using open-source **candleLight USB-to-CAN adapters** (`gs_usb` / `python-can`).
+A clean, modular Python driver and interactive testing tool for **DaMiao (DM4310, DM4340, DM6006, etc.) brushless motors** using open-source **candleLight USB-to-CAN adapters** (`gs_usb` / `python-can`).
 
 Works out-of-the-box on both **Windows** and **Linux**.
 
@@ -23,8 +23,37 @@ Works out-of-the-box on both **Windows** and **Linux**.
 
 ---
 
+## 📂 Repository Structure
+
+```text
+DM-J4310/
+├── dm_motor/                      # Reusable core Python package
+│   ├── __init__.py                # Package exports
+│   ├── constants.py               # CAN offsets, status codes, limits
+│   ├── motor.py                   # DamiaoMotor model & telemetry decoder
+│   └── controller.py              # DamiaoController CAN driver (gs_usb)
+├── examples/                      # Minimal, clean usage examples
+│   ├── 01_monitor_telemetry.py    # Read angle, speed, torque & temp
+│   ├── 02_velocity_control.py     # Velocity mode rotation
+│   └── 03_position_control.py     # Smooth S-curve position tracking
+├── docs/
+│   └── hardware_setup.jpg         # Wiring diagram photo
+├── main.py                        # Main interactive CLI tool
+├── test_dm_motor.py               # Backward-compatible entrypoint
+├── requirements.txt               # Dependencies
+├── .gitignore                     # Git ignore rules
+├── libusb-1.0.dll                 # Windows USB library
+└── README.md                      # Documentation
+```
+
+---
+
 ## ✨ Features
 
+* **Modular Python Package:** Import `DamiaoController` and `DamiaoMotor` directly into your own scripts or ROS 2 nodes:
+  ```python
+  from dm_motor import DamiaoController, DamiaoMotor
+  ```
 * **Multi-Mode Support:**
   * **Smooth MIT Mode:** Compliant S-curve trajectory tracking with active spring-damper holding ($K_p, K_d$).
   * **Velocity Mode:** Constant speed rotation with customizable duration or continuous run.
@@ -32,7 +61,7 @@ Works out-of-the-box on both **Windows** and **Linux**.
   * **MIT Virtual Damping:** Pure viscous resistance ($K_d$) for haptic feedback and lead-through teaching.
 * **Live Real-time Telemetry:** Reads angle (deg/rad), velocity (rad/s, RPM), torque (Nm), temperatures (MOS & coil), and status codes.
 * **Self-Healing Windows Integration:** Automatically discovers or restores `libusb-1.0.dll` to prevent `No backend available` errors on Windows.
-* **Interactive CLI Tool & Modular Examples:** Includes a menu-driven testing tool plus standalone example scripts.
+* **Interactive CLI Tool & Standalone Examples:** Menu-driven testing tool (`main.py`) plus clean standalone scripts in `examples/`.
 
 ---
 
@@ -48,17 +77,18 @@ cd DM-J4310
 pip install -r requirements.txt
 ```
 
-> **Windows Users:** `libusb-1.0.dll` is included in the root directory. If missing, the script will automatically restore it from your Python packages on startup.
+> **Windows Users:** `libusb-1.0.dll` is included in the root directory. If missing, the library automatically restores it from your installed Python packages on startup.
 
 ---
 
-### 2. Interactive Test Tool
+### 2. Interactive CLI Tool
 
-Launch the main interactive tool:
+Launch the main interactive menu:
 
 ```bash
-python test_dm_motor.py
+python main.py
 ```
+*(or `python test_dm_motor.py`)*
 
 #### Menu Options
 ```text
@@ -111,6 +141,30 @@ python examples/03_position_control.py
 
 ---
 
+## 💻 Python Library Usage
+
+```python
+from dm_motor import DamiaoController, DamiaoMotor
+
+# Initialize CAN bus via candleLight adapter
+controller = DamiaoController(bitrate=1000000)
+motor = DamiaoMotor(can_id=0x08)
+
+# Read telemetry
+if controller.query_status(motor):
+    print(f"Current Angle: {motor.pos_deg:+.1f}°, Status: {motor.status_str}")
+
+# Move motor to target position using MIT impedance control
+controller.enable(motor)
+controller.control_mit(motor, kp=25.0, kd=1.2, q=1.57, dq=0.0, tau=0.0)
+
+# Always disable when done
+controller.disable(motor)
+controller.close()
+```
+
+---
+
 ## 📡 DaMiao CAN Protocol Reference
 
 ### CAN ID Offsets
@@ -127,7 +181,7 @@ DaMiao motors use specific CAN ID offsets for commands:
 * **Disable Command:** Send `[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFD]` to `CAN_ID + Offset`.
 * **Zero Position:** Send `[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE]` to `CAN_ID`.
 
-### Status & Error Code Table (`data[0] >> 4`)
+### Status & Fault Code Table (`data[0] >> 4`)
 | Code | Label | Meaning |
 | :---: | :--- | :--- |
 | **`0`** | `DISABLED` | Motor is unpowered / disabled (Red LED) |
